@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard interactivo de producción - RE/MAX Express</title>
+<style>
+:root {
+  --bg:#0b1220; --panel:#111a2b; --panel2:#16233a; --ink:#e7edf7; --muted:#9fb0c9;
+  --accent:#5db7ff; --accent2:#ff6b6b; --accent3:#60d394; --border:#243553; --warn:#f4c95d;
+}
+* { box-sizing:border-box; }
+body { margin:0; font-family: Inter, Segoe UI, Arial, sans-serif; background:linear-gradient(180deg,#0a1020,#0d1629 38%,#0a1020); color:var(--ink); }
+.container { max-width: 1500px; margin: 0 auto; padding: 24px; }
+h1,h2,h3 { margin:0; }
+.header { display:flex; justify-content:space-between; gap:18px; align-items:flex-start; margin-bottom:20px; }
+.header .title p { color:var(--muted); margin:8px 0 0; max-width:900px; line-height:1.45; }
+.badge { display:inline-flex; align-items:center; gap:8px; background:#11213a; border:1px solid var(--border); color:#d8e8ff; padding:8px 12px; border-radius:999px; font-size:12px; }
+.grid { display:grid; gap:16px; }
+.kpis { grid-template-columns: repeat(6, minmax(0,1fr)); margin-bottom:18px; }
+.card { background:rgba(17,26,43,.95); border:1px solid var(--border); border-radius:18px; padding:16px; box-shadow:0 12px 30px rgba(0,0,0,.18); }
+.kpi .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+.kpi .value { font-size:34px; font-weight:800; margin-top:6px; }
+.kpi .sub { font-size:13px; color:var(--muted); margin-top:6px; }
+.toolbar { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+.toolbar .card { padding:14px 16px; }
+.month-pills { display:flex; flex-wrap:wrap; gap:8px; }
+.pill { border:1px solid var(--border); padding:8px 12px; border-radius:999px; cursor:pointer; color:#d7e5fb; background:#0f1930; user-select:none; font-size:14px; }
+.pill.active { background:linear-gradient(180deg,#1a4d84,#14355c); border-color:#2a77c7; }
+.controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+input[type="search"], select { background:#0c1528; color:var(--ink); border:1px solid var(--border); border-radius:10px; padding:10px 12px; min-width:220px; }
+label.chk { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); }
+.two-col { grid-template-columns: 2fr 1.2fr; margin-bottom:18px; }
+.three-col { grid-template-columns: 1.35fr 1fr 1fr; margin-bottom:18px; }
+.section-title { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin-bottom:12px; }
+.section-title p { margin:6px 0 0; color:var(--muted); font-size:13px; }
+.chart-wrap { width:100%; overflow:auto; }
+svg text { font-family: Inter, Segoe UI, Arial, sans-serif; }
+.legend { display:flex; gap:18px; flex-wrap:wrap; color:var(--muted); font-size:13px; margin-top:8px; }
+.legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:8px; vertical-align:middle; }
+.legend .c::before { background:var(--accent); }
+.legend .r::before { background:var(--accent2); }
+.legend .p::before { background:var(--accent3); }
+table { width:100%; border-collapse:collapse; }
+th, td { padding:10px 10px; border-bottom:1px solid rgba(159,176,201,.12); font-size:14px; text-align:left; }
+th { color:#dce7f8; font-size:12px; text-transform:uppercase; letter-spacing:.07em; position:sticky; top:0; background:rgba(17,26,43,.98); }
+tbody tr:hover { background:rgba(255,255,255,.03); }
+td.num { text-align:right; font-variant-numeric: tabular-nums; }
+.small { font-size:12px; color:var(--muted); }
+.rank-list { display:grid; gap:8px; }
+.rank-item { display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:center; padding:10px 12px; background:#0e172b; border:1px solid rgba(159,176,201,.12); border-radius:12px; }
+.rank-item .bar { height:8px; border-radius:999px; background:#1b2e4d; overflow:hidden; margin-top:6px; }
+.rank-item .bar > span { display:block; height:100%; border-radius:999px; }
+.rank-item .name { font-weight:600; }
+.split { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.note { color:var(--muted); font-size:12px; line-height:1.45; }
+.footer-note { margin-top:14px; color:var(--muted); font-size:12px; }
+@media (max-width: 1200px) {
+  .kpis { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .two-col, .three-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .split { grid-template-columns:1fr; }
+  .header { flex-direction:column; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="title">
+      <div class="badge">Dashboard interactivo · Producción comercial RE/MAX Express</div>
+      <h1 style="margin-top:10px;">Cierres y reservas por agente y por mes</h1>
+      <p>Base construida a partir de pizarras fotografiadas en el chat exportado de WhatsApp. Cada imagen fue asignada al mes cuyo último día era más cercano. El tablero permite filtrar meses, buscar agentes, cambiar el criterio de orden y revisar los KPIs descriptivos más útiles para evaluación de desempeño.</p>
+    </div>
+    <div class="card" style="min-width:260px;">
+      <div class="small">Periodo analizado</div>
+      <div style="font-size:22px;font-weight:800;margin-top:6px;">Oct-25 → Mar-26</div>
+      <div class="small" style="margin-top:8px;">6 cierres mensuales relevados</div>
+      <div class="small">85 agentes identificados</div>
+    </div>
+  </div>
+
+  <div id="kpis" class="grid kpis"></div>
+
+  <div class="toolbar">
+    <div class="card" style="flex:1 1 620px;">
+      <div class="section-title"><h3>Filtro temporal</h3><p>Haz clic para incluir o excluir meses del análisis.</p></div>
+      <div id="monthPills" class="month-pills"></div>
+    </div>
+    <div class="card" style="flex:1 1 520px;">
+      <div class="section-title"><h3>Vista de agentes</h3><p>Refina la tabla y los rankings.</p></div>
+      <div class="controls">
+        <input id="searchBox" type="search" placeholder="Buscar agente..." />
+        <select id="sortBy">
+          <option value="totalP">Ordenar por producción total</option>
+          <option value="totalC">Ordenar por cierres</option>
+          <option value="totalR">Ordenar por reservas</option>
+          <option value="ratio">Ordenar por ratio de cierres</option>
+          <option value="agent">Ordenar por nombre</option>
+        </select>
+        <label class="chk"><input id="activeOnly" type="checkbox" checked /> Solo agentes con actividad</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid two-col">
+    <div class="card">
+      <div class="section-title"><div><h3>Evolución mensual</h3><p>Comparación de cierres, reservas y producción total por mes.</p></div></div>
+      <div class="chart-wrap"><svg id="monthlyChart" width="100%" viewBox="0 0 860 360"></svg></div>
+      <div class="legend"><span class="c">Cierres</span><span class="r">Reservas</span><span class="p">Producción total</span></div>
+    </div>
+    <div class="card">
+      <div class="section-title"><div><h3>Composición del periodo</h3><p>Peso relativo de cierres y reservas en la selección actual.</p></div></div>
+      <div class="chart-wrap"><svg id="compositionChart" width="100%" viewBox="0 0 440 320"></svg></div>
+      <div id="compositionText" class="footer-note"></div>
+    </div>
+  </div>
+
+  <div class="grid three-col">
+    <div class="card">
+      <div class="section-title"><div><h3>Matriz de producción</h3><p>C y R acumulados en los meses seleccionados para cada agente.</p></div><div class="small" id="tableCount"></div></div>
+      <div style="max-height:620px; overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Agente</th>
+              <th class="num">C</th>
+              <th class="num">R</th>
+              <th class="num">Prod.</th>
+              <th class="num">Ratio C</th>
+              <th class="num">Meses activos</th>
+            </tr>
+          </thead>
+          <tbody id="agentTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><div><h3>Top agentes</h3><p>Ranking dinámico según la selección actual.</p></div></div>
+      <div class="split">
+        <div>
+          <h4 style="margin:0 0 10px;">Top cierres</h4>
+          <div id="topC" class="rank-list"></div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 10px;">Top reservas</h4>
+          <div id="topR" class="rank-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><div><h3>KPIs descriptivos</h3><p>Métricas de utilidad para evaluación de desempeño.</p></div></div>
+      <div id="descriptiveKPIs" class="rank-list"></div>
+      <div class="note" style="margin-top:12px;">
+        KPIs incluidos: volumen total, mix C/R, productividad media por agente activo, intensidad comercial, ratio de cierre y concentración del top 10. Son útiles porque describen magnitud, equilibrio entre etapas del funnel y dependencia del resultado en pocos productores.
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px;">
+    <div class="section-title"><div><h3>Trazabilidad de las fotos fuente</h3><p>Asignación cronológica aplicada a las pizarras de cierre mensual.</p></div></div>
+    <div style="overflow:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Mes asignado</th>
+            <th>Fecha foto</th>
+            <th>Archivo</th>
+            <th>Evidencia en el chat</th>
+            <th>Confianza</th>
+          </tr>
+        </thead>
+        <tbody id="sourceTable"></tbody>
+      </table>
+    </div>
+    <div class="footer-note">Observación metodológica: octubre presenta la menor nitidez y algunos conteos se estimaron visualmente; febrero tiene confianza media en la legibilidad.</div>
+  </div>
+</div>
+
+<script>
+const DATA = {"months": ["Oct-25", "Nov-25", "Dic-25", "Ene-26", "Feb-26", "Mar-26"], "agents": [{"agent": "Adriana S", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 2, "R": 0, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 5, "totalR": 2, "totalP": 7, "ratio": 0.7142857142857143}, {"agent": "Adriana V", "monthly": {"Oct-25": {"C": 1, "R": 2, "P": 3}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 5, "P": 5}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 3, "totalR": 9, "totalP": 12, "ratio": 0.25}, {"agent": "Agustín", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 1, "P": 2}}, "totalC": 3, "totalR": 2, "totalP": 5, "ratio": 0.6}, {"agent": "Aldana", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 3, "totalP": 6, "ratio": 0.5}, {"agent": "Alejandra", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 0, "totalR": 2, "totalP": 2, "ratio": 0.0}, {"agent": "Alejandro", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 2, "totalP": 3, "ratio": 0.3333333333333333}, {"agent": "Benjamin", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 0, "totalR": 2, "totalP": 2, "ratio": 0.0}, {"agent": "Brian", "monthly": {"Oct-25": {"C": 2, "R": 0, "P": 2}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 1, "R": 2, "P": 3}, "Ene-26": {"C": 2, "R": 1, "P": 3}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 7, "totalR": 5, "totalP": 12, "ratio": 0.5833333333333334}, {"agent": "Carlos", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 2, "R": 0, "P": 2}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "Cecilia", "monthly": {"Oct-25": {"C": 0, "R": 2, "P": 2}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 3, "totalP": 5, "ratio": 0.4}, {"agent": "Cyntia", "monthly": {"Oct-25": {"C": 1, "R": 1, "P": 2}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 4, "totalR": 3, "totalP": 7, "ratio": 0.5714285714285714}, {"agent": "Diego", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 4, "P": 5}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 2, "R": 4, "P": 6}}, "totalC": 4, "totalR": 8, "totalP": 12, "ratio": 0.3333333333333333}, {"agent": "Diego M", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 3, "totalP": 5, "ratio": 0.4}, {"agent": "Elizabeth", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 1, "R": 2, "P": 3}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 2, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 5, "totalP": 7, "ratio": 0.2857142857142857}, {"agent": "Emmanuel", "monthly": {"Oct-25": {"C": 3, "R": 1, "P": 4}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 4, "totalR": 3, "totalP": 7, "ratio": 0.5714285714285714}, {"agent": "Ezequiel", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 0, "totalP": 1, "ratio": 1.0}, {"agent": "Fabian", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 1, "totalP": 3, "ratio": 0.6666666666666666}, {"agent": "Fernando", "monthly": {"Oct-25": {"C": 1, "R": 1, "P": 2}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "Flor B", "monthly": {"Oct-25": {"C": 1, "R": 1, "P": 2}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "Flor C", "monthly": {"Oct-25": {"C": 0, "R": 2, "P": 2}, "Nov-25": {"C": 1, "R": 2, "P": 3}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 2, "R": 1, "P": 3}, "Feb-26": {"C": 1, "R": 3, "P": 4}, "Mar-26": {"C": 3, "R": 4, "P": 7}}, "totalC": 8, "totalR": 12, "totalP": 20, "ratio": 0.4}, {"agent": "Flor R", "monthly": {"Oct-25": {"C": 1, "R": 1, "P": 2}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 2, "R": 0, "P": 2}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 3, "totalP": 6, "ratio": 0.5}, {"agent": "Flor V", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 1, "totalP": 3, "ratio": 0.6666666666666666}, {"agent": "Florencia B", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 1, "totalP": 1, "ratio": 0.0}, {"agent": "Gabriel", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 1, "R": 2, "P": 3}, "Ene-26": {"C": 2, "R": 2, "P": 4}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 6, "totalR": 6, "totalP": 12, "ratio": 0.5}, {"agent": "Guille B", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 1, "totalP": 4, "ratio": 0.75}, {"agent": "Guillermo", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 2, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 2, "totalP": 2, "ratio": 0.0}, {"agent": "Hector", "monthly": {"Oct-25": {"C": 2, "R": 6, "P": 8}, "Nov-25": {"C": 2, "R": 1, "P": 3}, "Dic-25": {"C": 3, "R": 0, "P": 3}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 9, "totalR": 8, "totalP": 17, "ratio": 0.5294117647058824}, {"agent": "Hernán B", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 4, "totalR": 2, "totalP": 6, "ratio": 0.6666666666666666}, {"agent": "Hernán D", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 1, "totalR": 3, "totalP": 4, "ratio": 0.25}, {"agent": "Inti", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 2, "R": 2, "P": 4}, "Ene-26": {"C": 2, "R": 1, "P": 3}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 5, "totalR": 5, "totalP": 10, "ratio": 0.5}, {"agent": "Jesica", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 1, "P": 2}, "Mar-26": {"C": 2, "R": 1, "P": 3}}, "totalC": 4, "totalR": 3, "totalP": 7, "ratio": 0.5714285714285714}, {"agent": "Jesica R", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 1, "totalP": 1, "ratio": 0.0}, {"agent": "Jesus", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 0, "totalR": 1, "totalP": 1, "ratio": 0.0}, {"agent": "Juan C", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 2, "P": 2}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 2, "totalR": 4, "totalP": 6, "ratio": 0.3333333333333333}, {"agent": "Juanma", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 3, "R": 4, "P": 7}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "Juanta", "monthly": {"Oct-25": {"C": 1, "R": 3, "P": 4}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 5, "R": 1, "P": 6}, "Ene-26": {"C": 1, "R": 2, "P": 3}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 5, "P": 5}}, "totalC": 8, "totalR": 12, "totalP": 20, "ratio": 0.4}, {"agent": "Leandro I", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 0, "totalP": 1, "ratio": 1.0}, {"agent": "Leandro M", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 1, "totalR": 1, "totalP": 2, "ratio": 0.5}, {"agent": "Lia", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 0, "totalP": 1, "ratio": 1.0}, {"agent": "Liliana", "monthly": {"Oct-25": {"C": 3, "R": 1, "P": 4}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 6, "totalR": 1, "totalP": 7, "ratio": 0.8571428571428571}, {"agent": "Lionel", "monthly": {"Oct-25": {"C": 2, "R": 2, "P": 4}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 3, "R": 2, "P": 5}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 3, "R": 0, "P": 3}, "Mar-26": {"C": 0, "R": 3, "P": 3}}, "totalC": 8, "totalR": 8, "totalP": 16, "ratio": 0.5}, {"agent": "Lorena G", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 1, "totalP": 1, "ratio": 0.0}, {"agent": "Lorena M", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 2, "totalP": 3, "ratio": 0.3333333333333333}, {"agent": "Lucas", "monthly": {"Oct-25": {"C": 2, "R": 0, "P": 2}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 4, "R": 1, "P": 5}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 8, "totalR": 4, "totalP": 12, "ratio": 0.6666666666666666}, {"agent": "M Soledad", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 2, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 2, "totalP": 2, "ratio": 0.0}, {"agent": "M. Legrand", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 3, "R": 0, "P": 3}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 4, "totalR": 0, "totalP": 4, "ratio": 1.0}, {"agent": "Marcela", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 1, "totalR": 1, "totalP": 2, "ratio": 0.5}, {"agent": "Marcela M", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 2, "R": 1, "P": 3}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "Marcelo F", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 2, "R": 2, "P": 4}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 6, "totalR": 4, "totalP": 10, "ratio": 0.6}, {"agent": "Marcelo L", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 3, "R": 1, "P": 4}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 1, "P": 2}, "Mar-26": {"C": 2, "R": 1, "P": 3}}, "totalC": 8, "totalR": 5, "totalP": 13, "ratio": 0.6153846153846154}, {"agent": "Mariana", "monthly": {"Oct-25": {"C": 2, "R": 3, "P": 5}, "Nov-25": {"C": 2, "R": 4, "P": 6}, "Dic-25": {"C": 2, "R": 3, "P": 5}, "Ene-26": {"C": 4, "R": 0, "P": 4}, "Feb-26": {"C": 0, "R": 2, "P": 2}, "Mar-26": {"C": 2, "R": 0, "P": 2}}, "totalC": 12, "totalR": 12, "totalP": 24, "ratio": 0.5}, {"agent": "Mariela", "monthly": {"Oct-25": {"C": 1, "R": 5, "P": 6}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 1, "R": 1, "P": 2}, "Ene-26": {"C": 3, "R": 0, "P": 3}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 1, "R": 1, "P": 2}}, "totalC": 6, "totalR": 10, "totalP": 16, "ratio": 0.375}, {"agent": "Marina", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 0, "totalP": 2, "ratio": 1.0}, {"agent": "María Eugenia", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "María José", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 3, "R": 1, "P": 4}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "María L", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 4, "totalP": 4, "ratio": 0.0}, {"agent": "Mauro A", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 3, "P": 3}, "Dic-25": {"C": 3, "R": 0, "P": 3}, "Ene-26": {"C": 0, "R": 3, "P": 3}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 2, "R": 0, "P": 2}}, "totalC": 6, "totalR": 7, "totalP": 13, "ratio": 0.46153846153846156}, {"agent": "Mauro G", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "Maxi", "monthly": {"Oct-25": {"C": 3, "R": 2, "P": 5}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 3, "totalR": 2, "totalP": 5, "ratio": 0.6}, {"agent": "Maximiliano", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 2, "R": 0, "P": 2}}, "totalC": 4, "totalR": 1, "totalP": 5, "ratio": 0.8}, {"agent": "Mónica", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "Natalia", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 1, "R": 2, "P": 3}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "Nerina", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 1, "totalP": 2, "ratio": 0.5}, {"agent": "Nico Spada", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 2, "R": 0, "P": 2}, "Mar-26": {"C": 1, "R": 3, "P": 4}}, "totalC": 3, "totalR": 7, "totalP": 10, "ratio": 0.3}, {"agent": "Nico Sudel", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 1, "P": 2}, "Mar-26": {"C": 2, "R": 1, "P": 3}}, "totalC": 4, "totalR": 3, "totalP": 7, "ratio": 0.5714285714285714}, {"agent": "Nicolás Sudel", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 3, "P": 3}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 3, "totalP": 3, "ratio": 0.0}, {"agent": "Noelia", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 0, "totalR": 2, "totalP": 2, "ratio": 0.0}, {"agent": "Omar", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 3, "P": 3}, "Feb-26": {"C": 1, "R": 1, "P": 2}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 2, "totalR": 4, "totalP": 6, "ratio": 0.3333333333333333}, {"agent": "Oscar", "monthly": {"Oct-25": {"C": 0, "R": 2, "P": 2}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 2, "totalP": 4, "ratio": 0.5}, {"agent": "Oscar C", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 1, "R": 2, "P": 3}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 2, "R": 0, "P": 2}}, "totalC": 3, "totalR": 3, "totalP": 6, "ratio": 0.5}, {"agent": "Oscar M", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 1, "P": 2}}, "totalC": 1, "totalR": 2, "totalP": 3, "ratio": 0.3333333333333333}, {"agent": "Pablo", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 0, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 0, "totalP": 1, "ratio": 1.0}, {"agent": "Pablo Z", "monthly": {"Oct-25": {"C": 5, "R": 2, "P": 7}, "Nov-25": {"C": 0, "R": 3, "P": 3}, "Dic-25": {"C": 4, "R": 1, "P": 5}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 9, "totalR": 6, "totalP": 15, "ratio": 0.6}, {"agent": "Patricia E", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 1, "R": 1, "P": 2}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 5, "totalR": 4, "totalP": 9, "ratio": 0.5555555555555556}, {"agent": "Patricia R", "monthly": {"Oct-25": {"C": 2, "R": 0, "P": 2}, "Nov-25": {"C": 1, "R": 1, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 1, "R": 0, "P": 1}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 5, "totalR": 4, "totalP": 9, "ratio": 0.5555555555555556}, {"agent": "Pia", "monthly": {"Oct-25": {"C": 0, "R": 1, "P": 1}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 1, "totalP": 3, "ratio": 0.6666666666666666}, {"agent": "Ronina", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 1, "R": 0, "P": 1}}, "totalC": 1, "totalR": 2, "totalP": 3, "ratio": 0.3333333333333333}, {"agent": "Rosa", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 2, "R": 0, "P": 2}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 1, "P": 1}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 4, "totalR": 6, "totalP": 10, "ratio": 0.4}, {"agent": "Rosana", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 1, "totalP": 2, "ratio": 0.5}, {"agent": "Rosana D", "monthly": {"Oct-25": {"C": 2, "R": 1, "P": 3}, "Nov-25": {"C": 1, "R": 0, "P": 1}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 2, "P": 2}}, "totalC": 3, "totalR": 4, "totalP": 7, "ratio": 0.42857142857142855}, {"agent": "Rosana R", "monthly": {"Oct-25": {"C": 2, "R": 2, "P": 4}, "Nov-25": {"C": 0, "R": 2, "P": 2}, "Dic-25": {"C": 0, "R": 2, "P": 2}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 0, "R": 2, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 2, "totalR": 8, "totalP": 10, "ratio": 0.2}, {"agent": "Silvina", "monthly": {"Oct-25": {"C": 4, "R": 1, "P": 5}, "Nov-25": {"C": 2, "R": 0, "P": 2}, "Dic-25": {"C": 0, "R": 1, "P": 1}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 1, "R": 1, "P": 2}}, "totalC": 7, "totalR": 4, "totalP": 11, "ratio": 0.6363636363636364}, {"agent": "Soledad", "monthly": {"Oct-25": {"C": 1, "R": 0, "P": 1}, "Nov-25": {"C": 0, "R": 1, "P": 1}, "Dic-25": {"C": 1, "R": 0, "P": 1}, "Ene-26": {"C": 1, "R": 1, "P": 2}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 3, "totalR": 3, "totalP": 6, "ratio": 0.5}, {"agent": "Yamila", "monthly": {"Oct-25": {"C": 0, "R": 0, "P": 0}, "Nov-25": {"C": 0, "R": 0, "P": 0}, "Dic-25": {"C": 0, "R": 0, "P": 0}, "Ene-26": {"C": 0, "R": 0, "P": 0}, "Feb-26": {"C": 1, "R": 1, "P": 2}, "Mar-26": {"C": 0, "R": 0, "P": 0}}, "totalC": 1, "totalR": 1, "totalP": 2, "ratio": 0.5}, {"agent": "Yanila", "monthly": {"Oct-25": {"C": 1, "R": 1, "P": 2}, "Nov-25": {"C": 1, "R": 2, "P": 3}, "Dic-25": {"C": 1, "R": 1, "P": 2}, "Ene-26": {"C": 0, "R": 1, "P": 1}, "Feb-26": {"C": 0, "R": 0, "P": 0}, "Mar-26": {"C": 0, "R": 1, "P": 1}}, "totalC": 3, "totalR": 6, "totalP": 9, "ratio": 0.3333333333333333}], "monthly": [{"month": "Oct-25", "C": 67, "R": 61, "P": 128, "ratio": 0.5234375, "active": 56, "topC": [["Pablo Z", 5], ["Silvina", 4], ["Emmanuel", 3], ["Liliana", 3], ["Maxi", 3], ["Adriana S", 2], ["Brian", 2], ["Diego M", 2], ["Guille B", 2], ["Hector", 2]], "topR": [["Hector", 6], ["Mariela", 5], ["Juanta", 3], ["Mariana", 3], ["Adriana V", 2], ["Cecilia", 2], ["Flor C", 2], ["Lionel", 2], ["Maxi", 2], ["Oscar", 2]]}, {"month": "Nov-25", "C": 38, "R": 54, "P": 92, "ratio": 0.41304347826086957, "active": 48, "topC": [["Marcelo L", 3], ["Adriana V", 2], ["Brian", 2], ["Hector", 2], ["Marcela M", 2], ["Mariana", 2], ["Marina", 2], ["Oscar", 2], ["Pia", 2], ["Silvina", 2]], "topR": [["Mariana", 4], ["Mauro A", 3], ["Pablo Z", 3], ["Alejandro", 2], ["Diego M", 2], ["Elizabeth", 2], ["Flor C", 2], ["Mariela", 2], ["María José", 2], ["María L", 2]]}, {"month": "Dic-25", "C": 62, "R": 40, "P": 102, "ratio": 0.6078431372549019, "active": 48, "topC": [["Juanta", 5], ["Lucas", 4], ["Pablo Z", 4], ["Hector", 3], ["Lionel", 3], ["M. Legrand", 3], ["María José", 3], ["Mauro A", 3], ["Carlos", 2], ["Flor R", 2]], "topR": [["Diego", 4], ["Mariana", 3], ["Brian", 2], ["Gabriel", 2], ["Inti", 2], ["Juan C", 2], ["Lionel", 2], ["Marcelo F", 2], ["Oscar C", 2], ["Rosana R", 2]]}, {"month": "Ene-26", "C": 36, "R": 40, "P": 76, "ratio": 0.47368421052631576, "active": 45, "topC": [["Mariana", 4], ["Mariela", 3], ["Brian", 2], ["Flor C", 2], ["Gabriel", 2], ["Inti", 2], ["Agustín", 1], ["Aldana", 1], ["Cecilia", 1], ["Elizabeth", 1]], "topR": [["Mauro A", 3], ["Nicolás Sudel", 3], ["Omar", 3], ["Gabriel", 2], ["Juanta", 2], ["Adriana S", 1], ["Aldana", 1], ["Benjamin", 1], ["Brian", 1], ["Cyntia", 1]]}, {"month": "Feb-26", "C": 27, "R": 42, "P": 69, "ratio": 0.391304347826087, "active": 42, "topC": [["Juanma", 3], ["Lionel", 3], ["Adriana S", 2], ["Nico Spada", 2], ["Aldana", 1], ["Cyntia", 1], ["Diego", 1], ["Fernando", 1], ["Flor C", 1], ["Gabriel", 1]], "topR": [["Adriana V", 5], ["Juanma", 4], ["Flor C", 3], ["Elizabeth", 2], ["Guillermo", 2], ["M Soledad", 2], ["Mariana", 2], ["Rosana R", 2], ["Brian", 1], ["Carlos", 1]]}, {"month": "Mar-26", "C": 34, "R": 53, "P": 87, "ratio": 0.39080459770114945, "active": 43, "topC": [["Flor C", 3], ["Diego", 2], ["Jesica", 2], ["Marcelo L", 2], ["Mariana", 2], ["Mauro A", 2], ["Maximiliano", 2], ["Nico Sudel", 2], ["Oscar C", 2], ["Agustín", 1]], "topR": [["Juanta", 5], ["Diego", 4], ["Flor C", 4], ["Lionel", 3], ["Nico Spada", 3], ["Adriana V", 2], ["Alejandra", 2], ["Flor B", 2], ["Hernán D", 2], ["Juan C", 2]]}], "sources": [{"month": "Oct-25", "photo_date": "03/11/2025 10:54", "file": "00000019-PHOTO-2025-11-03-10-54-36.jpg", "evidence": "“Así cerramos el mes de Octubre”", "confidence": "Alta"}, {"month": "Nov-25", "photo_date": "02/12/2025 11:42", "file": "00000110-PHOTO-2025-12-02-11-42-15.jpg", "evidence": "“Así cerramos el mes de Noviembre”", "confidence": "Alta"}, {"month": "Dic-25", "photo_date": "05/01/2026 11:19", "file": "00000209-PHOTO-2026-01-05-11-19-39.jpg", "evidence": "“Así cerramos el mes de Diciembre”", "confidence": "Alta"}, {"month": "Ene-26", "photo_date": "02/02/2026 14:59", "file": "00000273-PHOTO-2026-02-02-14-59-29.jpg", "evidence": "“Así cerramos el mes de Enero”", "confidence": "Alta"}, {"month": "Feb-26", "photo_date": "03/03/2026 11:29", "file": "00000320-PHOTO-2026-03-03-11-29-55.jpg", "evidence": "“Así cerramos el mes de Febrero”", "confidence": "Media"}, {"month": "Mar-26", "photo_date": "01/04/2026 13:10", "file": "00000388-PHOTO-2026-04-01-13-10-38.jpg", "evidence": "“Así cerramos el mes de Marzo”", "confidence": "Alta"}], "summary": {"totalC": 264, "totalR": 290, "totalP": 554, "ratio": 0.47653429602888087, "avgC": 44.0, "avgR": 48.333333333333336}};
+
+const state = {
+  selectedMonths: new Set(DATA.months),
+  search: "",
+  sortBy: "totalP",
+  activeOnly: true
+};
+
+function fmt(n, d=0) {
+  return new Intl.NumberFormat('es-AR', {minimumFractionDigits:d, maximumFractionDigits:d}).format(n);
+}
+function pct(x) {
+  return (x*100).toFixed(1).replace('.', ',') + '%';
+}
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+}
+function aggregateAgents() {
+  const months = [...state.selectedMonths];
+  let rows = DATA.agents.map(a => {
+    let C=0,R=0,activeMonths=0;
+    months.forEach(m => {
+      const rec = a.monthly[m];
+      C += rec.C; R += rec.R;
+      if (rec.P > 0) activeMonths++;
+    });
+    const P = C+R;
+    return {
+      agent:a.agent, C,R,P, activeMonths,
+      ratio: P ? C/P : 0
+    };
+  });
+  if (state.activeOnly) rows = rows.filter(r => r.P > 0);
+  if (state.search.trim()) {
+    const q = state.search.trim().toLowerCase();
+    rows = rows.filter(r => r.agent.toLowerCase().includes(q));
+  }
+  const s = state.sortBy;
+  rows.sort((a,b) => {
+    if (s === 'agent') return a.agent.localeCompare(b.agent, 'es');
+    if (s === 'ratio') return (b.ratio - a.ratio) || (b.P - a.P) || a.agent.localeCompare(b.agent, 'es');
+    return (b[s] - a[s]) || a.agent.localeCompare(b.agent, 'es');
+  });
+  return rows;
+}
+function aggregateMonths() {
+  return DATA.monthly.filter(m => state.selectedMonths.has(m.month));
+}
+function renderMonthPills() {
+  const wrap = document.getElementById('monthPills');
+  wrap.innerHTML = '';
+  DATA.months.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (state.selectedMonths.has(m) ? ' active' : '');
+    btn.textContent = m;
+    btn.onclick = () => {
+      if (state.selectedMonths.has(m)) {
+        if (state.selectedMonths.size === 1) return;
+        state.selectedMonths.delete(m);
+      } else {
+        state.selectedMonths.add(m);
+      }
+      renderAll();
+    };
+    wrap.appendChild(btn);
+  });
+}
+function renderKPIs() {
+  const months = aggregateMonths();
+  const rows = aggregateAgents();
+  const totalC = months.reduce((s,m)=>s+m.C,0);
+  const totalR = months.reduce((s,m)=>s+m.R,0);
+  const totalP = totalC + totalR;
+  const activeUnique = rows.length;
+  const monthPeakC = months.slice().sort((a,b)=>b.C-a.C)[0];
+  const monthPeakR = months.slice().sort((a,b)=>b.R-a.R)[0];
+  const avgProdActive = activeUnique ? totalP/activeUnique : 0;
+  const kpis = [
+    ['Cierres', fmt(totalC), 'Suma de cierres en meses seleccionados'],
+    ['Reservas', fmt(totalR), 'Suma de reservas en meses seleccionados'],
+    ['Producción', fmt(totalP), 'Cierres + reservas'],
+    ['Ratio de cierre', pct(totalP ? totalC/totalP : 0), 'Participación de cierres sobre la producción'],
+    ['Agentes activos', fmt(activeUnique), 'Con al menos un movimiento en la selección'],
+    ['Prod./agente activo', fmt(avgProdActive,1), 'Promedio por agente activo']
+  ];
+  const el = document.getElementById('kpis');
+  el.innerHTML = kpis.map(([label,val,sub]) => `
+    <div class="card kpi">
+      <div class="label">${label}</div>
+      <div class="value">${val}</div>
+      <div class="sub">${sub}</div>
+    </div>`).join('');
+}
+function renderMonthlyChart() {
+  const months = aggregateMonths();
+  const svg = document.getElementById('monthlyChart');
+  const W = 860, H = 360, margin = {l:56,r:16,t:16,b:56};
+  const innerW = W - margin.l - margin.r, innerH = H - margin.t - margin.b;
+  const maxV = Math.max(1, ...months.flatMap(m => [m.C, m.R, m.P]));
+  const slot = innerW / Math.max(months.length,1);
+  const barW = Math.min(26, slot / 4);
+  let parts = [];
+  parts.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/>`);
+  for (let i=0;i<=5;i++) {
+    const y = margin.t + innerH - i*innerH/5;
+    const v = Math.round(maxV*i/5);
+    parts.push(`<line x1="${margin.l}" y1="${y}" x2="${W-margin.r}" y2="${y}" stroke="rgba(159,176,201,.18)"/>`);
+    parts.push(`<text x="${margin.l-10}" y="${y+4}" text-anchor="end" font-size="12" fill="#9fb0c9">${v}</text>`);
+  }
+  months.forEach((m, idx) => {
+    const cx = margin.l + slot*idx + slot/2;
+    const vals = [m.C, m.R, m.P];
+    const colors = ['#5db7ff','#ff6b6b','#60d394'];
+    const offsets = [-barW*1.3, 0, barW*1.3];
+    vals.forEach((v,j) => {
+      const h = (v/maxV)*innerH;
+      const x = cx + offsets[j] - barW/2;
+      const y = margin.t + innerH - h;
+      parts.push(`<rect x="${x}" y="${y}" rx="6" width="${barW}" height="${h}" fill="${colors[j]}" opacity="${j===2 ? 0.75 : 0.95}"/>`);
+      parts.push(`<text x="${x+barW/2}" y="${y-6}" text-anchor="middle" font-size="11" fill="#dce7f8">${v}</text>`);
+    });
+    parts.push(`<text x="${cx}" y="${H-22}" text-anchor="middle" font-size="12" fill="#dce7f8">${m.month}</text>`);
+  });
+  svg.innerHTML = parts.join('');
+}
+function renderComposition() {
+  const months = aggregateMonths();
+  const totalC = months.reduce((s,m)=>s+m.C,0);
+  const totalR = months.reduce((s,m)=>s+m.R,0);
+  const totalP = totalC + totalR;
+  const svg = document.getElementById('compositionChart');
+  const cx=220, cy=150, r=88, stroke=26;
+  const circ = 2*Math.PI*r;
+  const cLen = totalP ? circ*(totalC/totalP) : 0;
+  const rLen = circ - cLen;
+  svg.innerHTML = `
+    <rect x="0" y="0" width="440" height="320" fill="transparent"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#203250" stroke-width="${stroke}"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#5db7ff" stroke-width="${stroke}" stroke-linecap="round"
+      stroke-dasharray="${cLen} ${circ}" transform="rotate(-90 ${cx} ${cy})"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ff6b6b" stroke-width="${stroke}" stroke-linecap="round"
+      stroke-dasharray="${rLen} ${circ}" stroke-dashoffset="${-cLen}" transform="rotate(-90 ${cx} ${cy})"/>
+    <text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="34" font-weight="800" fill="#e7edf7">${totalP}</text>
+    <text x="${cx}" y="${cy+20}" text-anchor="middle" font-size="13" fill="#9fb0c9">Producción total</text>
+    <rect x="86" y="264" width="12" height="12" rx="3" fill="#5db7ff"/><text x="106" y="275" fill="#dce7f8" font-size="13">Cierres: ${totalC} (${pct(totalP ? totalC/totalP : 0)})</text>
+    <rect x="86" y="290" width="12" height="12" rx="3" fill="#ff6b6b"/><text x="106" y="301" fill="#dce7f8" font-size="13">Reservas: ${totalR} (${pct(totalP ? totalR/totalP : 0)})</text>
+  `;
+  document.getElementById('compositionText').textContent =
+    `En la selección actual, los cierres representan ${pct(totalP ? totalC/totalP : 0)} y las reservas ${pct(totalP ? totalR/totalP : 0)} de la producción.`;
+}
+function renderTableAndRankings() {
+  const rows = aggregateAgents();
+  document.getElementById('tableCount').textContent = `${rows.length} agentes visibles`;
+  const body = document.getElementById('agentTable');
+  body.innerHTML = rows.map(r => `
+    <tr>
+      <td>${esc(r.agent)}</td>
+      <td class="num">${fmt(r.C)}</td>
+      <td class="num">${fmt(r.R)}</td>
+      <td class="num"><strong>${fmt(r.P)}</strong></td>
+      <td class="num">${pct(r.ratio)}</td>
+      <td class="num">${fmt(r.activeMonths)}</td>
+    </tr>`).join('');
+  renderRank('topC', rows.slice().sort((a,b)=>(b.C-a.C)||(b.P-a.P)||a.agent.localeCompare(b.agent,'es')).slice(0,10), 'C', '#5db7ff');
+  renderRank('topR', rows.slice().sort((a,b)=>(b.R-a.R)||(b.P-a.P)||a.agent.localeCompare(b.agent,'es')).slice(0,10), 'R', '#ff6b6b');
+}
+function renderRank(id, arr, key, color) {
+  const max = Math.max(1, ...arr.map(x => x[key]));
+  document.getElementById(id).innerHTML = arr.map((r,i) => `
+    <div class="rank-item">
+      <div>
+        <div class="name">${i+1}. ${esc(r.agent)}</div>
+        <div class="bar"><span style="width:${(r[key]/max)*100}%; background:${color}"></span></div>
+      </div>
+      <div style="font-weight:800;">${fmt(r[key])}</div>
+    </div>`).join('');
+}
+function renderDescriptiveKPIs() {
+  const months = aggregateMonths();
+  const rows = aggregateAgents();
+  const totalC = months.reduce((s,m)=>s+m.C,0);
+  const totalR = months.reduce((s,m)=>s+m.R,0);
+  const totalP = totalC + totalR;
+  const actives = rows.length || 1;
+  const avgPerMonth = months.length ? totalP/months.length : 0;
+  const avgPerActive = totalP/actives;
+  const avgCPerActive = totalC/actives;
+  const avgRPerActive = totalR/actives;
+  const top10share = rows.slice().sort((a,b)=>b.P-a.P).slice(0,10).reduce((s,r)=>s+r.P,0) / (totalP || 1);
+  const intensity = months.length ? actives / months.length : 0;
+  const cards = [
+    ['Producción media mensual', fmt(avgPerMonth,1), 'Volumen promedio agregado por mes seleccionado'],
+    ['Cierres por agente activo', fmt(avgCPerActive,2), 'Promedio de cierres entre agentes con actividad'],
+    ['Reservas por agente activo', fmt(avgRPerActive,2), 'Promedio de reservas entre agentes con actividad'],
+    ['Mix de cierres', pct(totalP ? totalC/totalP : 0), 'Equilibrio del funnel entre etapa cierre y reserva'],
+    ['Concentración top 10', pct(top10share), 'Cuota de producción explicada por los 10 agentes con mayor volumen'],
+    ['Intensidad comercial', fmt(intensity,1), 'Promedio de agentes activos por mes seleccionado']
+  ];
+  document.getElementById('descriptiveKPIs').innerHTML = cards.map(([a,b,c]) => `
+    <div class="rank-item">
+      <div>
+        <div class="name">${a}</div>
+        <div class="small">${c}</div>
+      </div>
+      <div style="font-weight:800;">${b}</div>
+    </div>
+  `).join('');
+}
+function renderSources() {
+  const tb = document.getElementById('sourceTable');
+  tb.innerHTML = DATA.sources.map(s => `
+    <tr>
+      <td>${s.month}</td>
+      <td>${s.photo_date}</td>
+      <td>${esc(s.file)}</td>
+      <td>${esc(s.evidence)}</td>
+      <td>${s.confidence}</td>
+    </tr>`).join('');
+}
+function renderAll() {
+  renderMonthPills();
+  renderKPIs();
+  renderMonthlyChart();
+  renderComposition();
+  renderTableAndRankings();
+  renderDescriptiveKPIs();
+  renderSources();
+}
+document.getElementById('searchBox').addEventListener('input', e => { state.search = e.target.value; renderAll(); });
+document.getElementById('sortBy').addEventListener('change', e => { state.sortBy = e.target.value; renderAll(); });
+document.getElementById('activeOnly').addEventListener('change', e => { state.activeOnly = e.target.checked; renderAll(); });
+renderAll();
+</script>
+</body>
+</html>
